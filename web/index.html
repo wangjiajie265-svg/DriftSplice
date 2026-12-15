@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>DriftSplice · 定长循环</title>
+    <style>
+      /* design.css */
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="logo">
+          <svg viewBox="0 0 48 48" width="40">
+            <g fill="none" stroke-linecap="round" stroke-width="4">
+              <path stroke="#a995ff" d="M5 22V26M12 14V34M19 6V42M26 13V35M33 19V29M40 23V25" />
+              <path stroke="#77eccf" d="M19 35V42M26 25V35M33 16V29M40 9V25" />
+            </g></svg
+          >DriftSplice
+        </div>
+        <span class="caption">定长循环</span>
+        <div class="spacer"></div>
+        <button id="help">使用说明</button>
+        <button id="demo">载入示例</button>
+        <button class="primary" id="open">＋ 导入音频</button
+        ><input id="file" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" hidden />
+      </nav>
+    </header>
+    <main>
+      <section id="source">
+        <div class="row">
+          <div>
+            <small>01　/　SOURCE</small>
+            <h1 id="filename"></h1>
+          </div>
+          <div class="spacer"></div>
+          <div id="meta"></div>
+          <button id="listen">▷ 原声</button>
+        </div>
+        <div id="track">
+          <svg
+            id="wave"
+            viewBox="0 0 1160 183"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="源音频波形和接缝选择"
+          ></svg>
+        </div>
+        <div class="row legend">
+          <span class="tail">接缝尾段</span><span class="head">接缝头段</span
+          ><span class="keep">原样保留</span>
+          <div class="spacer"></div>
+          <em>拖动波形圈选保留区 · 可拖入音频文件</em>
+        </div>
+      </section>
+      <div class="layout">
+        <section class="controls">
+          <div class="row">
+            <small>02　/　LOOP</small>
+            <div class="spacer"></div>
+            <button id="reset" class="text">重置参数</button>
+          </div>
+          <h2>输出设置</h2>
+          <label class="field"
+            >循环时长<span
+              ><input id="length" type="number" step=".001" min=".5" aria-label="循环时长" />秒</span
+            ></label
+          >
+          <label class="field"
+            >淡化时长<span
+              ><input id="fade" type="number" step="1" min="20" max="2000" aria-label="淡化毫秒" />ms</span
+            ></label
+          >
+          <div class="rule"></div>
+          <label class="row"><input id="lock" type="checkbox" />保护指定片段</label>
+          <div class="range">
+            <input id="a" aria-label="保留起点秒" type="number" step=".001" min="0" /><span>→</span
+            ><input id="b" aria-label="保留终点秒" type="number" step=".001" min="0" /><span>秒</span>
+          </div>
+          <p id="details"></p>
+          <button id="run" class="primary">重新扫描</button>
+        </section>
+        <section id="analysis">
+          <div class="row">
+            <div>
+              <small>03　/　SEAM LAB</small>
+              <h2>接缝扫描</h2>
+            </div>
+            <div class="spacer"></div>
+            <span id="total"></span><button id="best">回到推荐点</button>
+          </div>
+          <div id="mapwrap">
+            <svg
+              id="heat"
+              viewBox="0 0 760 154"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="候选接缝起点与增益热图"
+            ></svg>
+          </div>
+          <div class="row scale">
+            <em>横轴为起点，纵轴为淡化中点增益</em>
+            <div class="spacer"></div>
+            低偏差 <i></i> 高偏差
+          </div>
+          <div class="readouts">
+            <div><label>源起点</label><strong id="start"></strong></div>
+            <div><label>最大电平偏差</label><strong id="worst"></strong></div>
+            <div><label>同点普通淡化</label><strong id="baseline"></strong></div>
+          </div>
+          <div class="row strip"><span id="bands"></span><span id="position"></span></div>
+        </section>
+      </div>
+      <section class="transport">
+        <button id="play" aria-label="播放或停止">
+          <svg viewBox="0 0 24 24" width="24"><path fill="currentColor" d="M6 3v18l15-9Z" /></svg>
+        </button>
+        <div class="time"><b id="now">00:00.00</b><span id="duration"></span></div>
+        <div class="switch">
+          <button id="linear">普通</button><button id="tuned" class="on">所选</button>
+        </div>
+        <label class="row"><input type="checkbox" id="seam" checked />只听接缝</label>
+        <label class="row"><input type="checkbox" id="mono" />单声道</label>
+        <div class="spacer"></div>
+        <button id="report">报告</button><button id="export" class="save">导出所选 WAV ↓</button>
+      </section>
+      <p id="status" role="status"></p>
+    </main>
+    <dialog id="guide">
+      <h2>给一段环境声找循环接缝</h2>
+      <p>
+        导入浏览器能解码的单声道或双声道音频（1–120 秒，最大 64
+        MiB）。所有计算留在本机。音频按浏览器音频上下文的采样率解码。内置示例由程序合成，6 秒附近有一声铃。
+      </p>
+      <p>
+        设置输出时长和交叠淡化时长，源录音至少要有二者之和。框选的片段原样留在循环中。颜色标出首尾两段，输出开头用尾段逐渐过渡到头段，其余部分保留解码后的原采样。
+      </p>
+      <p>
+        点击热图选择接缝和曲线。深灰格会超过满幅，不能选。推荐点按左右声道及混合单声道的局部功率偏差、平均偏差和头尾电平差综合排序。扫描网格可能错过更佳位置，数值也无法衡量节拍、音色或语义是否自然。
+      </p>
+      <p>
+        用播放按钮试听。普通模式使用同位置、不做增益补偿的平滑淡化。只听接缝会从拼接处前约半秒开始，播过接缝后停止。关闭该选项可连续循环。试听选项仅影响监听，导出始终使用所选曲线和源声道，格式为
+        32 位浮点 WAV。
+      </p>
+      <form method="dialog"><button class="primary">知道了</button></form>
+    </dialog>
+    <script id="engine">
+      /* core.js */
+    </script>
+    <script>
+      /* app.js */
+    </script>
+  </body>
+</html>
